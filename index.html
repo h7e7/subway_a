@@ -36,6 +36,14 @@ input{font:inherit}
 .tabbar .center{position:relative;top:-22px}
 .tabbar .center .c{width:62px;height:62px;border-radius:50%;background:#fff;border:4px solid var(--g);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--g);font-weight:900;font-size:22px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .tabbar .center .c small{font-size:10px;color:var(--dark);font-weight:500;margin-top:2px}
+.tabbar.raised{z-index:35}
+.tabbar .center .c.x{background:var(--y);border-color:var(--g);color:var(--dark);font-size:30px;font-weight:300}
+.qdim{position:absolute;left:0;right:0;top:0;bottom:78px;background:rgba(0,0,0,.45);z-index:30}
+.qmenu{position:absolute;left:50%;transform:translateX(-50%);bottom:112px;z-index:31;display:flex;flex-direction:column;gap:12px;animation:qup .18s ease-out}
+.qmenu button{width:266px;height:86px;border-radius:43px;background:#fff;display:flex;align-items:center;gap:18px;padding:0 22px 0 32px;font-size:18px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.qmenu button svg{width:30px;height:30px;color:var(--dark)}
+.qmenu button .ar{margin-left:auto;width:24px;height:24px;border-radius:50%;background:#ccc;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
+@keyframes qup{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* 홈 */
 .greet{padding:14px 20px 6px;font-size:19px;font-weight:700;line-height:1.35}
@@ -468,6 +476,7 @@ const STEPKEY=()=>stepList()[S.step][0];
 const NAMES={home:'홈',store:'매장 선택',menu:'메뉴선택',detail:'메뉴상세',custom:'커스텀',cart:'장바구니',order:'주문서',done:'결제 완료',my:'마이',gift:'선물하기'};
 const SHEETN={otype:'주문유형 선택 시트',nutri:'영양성분표 시트',allergy:'알레르기 정보 시트',storeInfo:'매장 정보 시트',orderSize:'사이즈 선택 시트',setSel:'세트 여부 시트',upsell:'함께 먹으면 좋은 메뉴 시트',ad:'메뉴 진입 광고 팝업'};
 function screenLabel(){
+  if(S.quick)return '주문유형 빠른 메뉴';
   if(S.sheet)return SHEETN[S.sheet];
   const c=cur(); if(c==='custom')return stepList()[S.step][1]+' 선택'; return NAMES[c];
 }
@@ -529,7 +538,8 @@ document.addEventListener('click',e=>{
   const r=document.querySelector('.phone').getBoundingClientRect();
   const x=Math.round(e.clientX-r.left),y=Math.round(e.clientY-r.top);
   let kind='click',label='';
-  if(!el&&e.target.classList&&e.target.classList.contains('dim')){label='시트 바깥(어두운 영역) - 시트 닫힘';}
+  if(!el&&e.target.classList&&e.target.classList.contains('qdim')){label='빠른메뉴 바깥(어두운 영역) - 메뉴 닫힘';}
+  else if(!el&&e.target.classList&&e.target.classList.contains('dim')){label='시트 바깥(어두운 영역) - 시트 닫힘';}
   else if(!el){kind='empty';label='빈 영역';}
   else{
     label=el.dataset.label||el.getAttribute('aria-label')||el.placeholder||(el.innerText||'').trim().replace(/\s+/g,' ').slice(0,40)||el.tagName.toLowerCase();
@@ -560,16 +570,27 @@ function hd(title,{green=false,home=true,cart=true,back=true}={}){
 }
 function tabbar(){
   const t=(k,l,ic)=>`<button data-label="하단탭-${l}" onclick="tabGo('${k}')">${ic}<span>${l}</span></button>`;
-  return `<div class="tabbar">${t('home','홈',IC.hm)}${t('my','마이',IC.user)}
-   <button class="center" data-label="하단탭-주문(가운데)" onclick="tabGo('order')"><div class="c">S<small>주문</small></div></button>
+  return `<div class="tabbar ${S.quick?'raised':''}">${t('home','홈',IC.hm)}${t('my','마이',IC.user)}
+   ${S.quick?`<button class="center" data-label="하단탭-주문 메뉴 닫기(X)" onclick="S.quick=false;render()"><div class="c x">×</div></button>`
+            :`<button class="center" data-label="하단탭-주문(가운데)" onclick="tabGo('order')"><div class="c">S<small>주문</small></div></button>`}
    ${t('gift','선물',IC.gift)}${t('more','더보기',IC.more)}</div>`;
 }
 function tabGo(k){
   if(k==='more'){toast('더보기는 구현되지 않았어요');return;}
-  if(k==='order'){S.afterStore=null;stack=['home','store'];render();return;}
+  if(k==='order'){S.quick=true;render();return;}
+  S.quick=false;
   stack=[k];render();
 }
-function go(s){stack.push(s);render();}
+function quickMenu(){
+  const L=[['방문포장',IC.pack],['매장식사',IC.dine],['배달하기',IC.deliv]];
+  return `<div class="qdim" onclick="S.quick=false;render()"></div><div class="qmenu">${L.map(([n,ic])=>`<button data-label="주문유형 빠른메뉴-${n}" onclick="quickPick('${n}')">${ic}<span>${n}</span><span class="ar">›</span></button>`).join('')}</div>`;
+}
+function quickPick(n){
+  S.quick=false;S.afterStore=null;S.otype=n==='배달하기'?'배달':n;S.storeTab='가까운 매장';
+  stack=['home','store'];render();
+  if(S.otype==='배달')modal('배달지를 설정해주세요.');
+}
+function go(s){S.quick=false;stack.push(s);render();}
 function back(){
   if(cur()==='custom'&&S.step>0){S.step--;render();return;}
   if(cur()==='custom'){stack.pop();S.sheet=S.item.salad?null:'setSel';render();return;}
@@ -973,7 +994,8 @@ function render(){
   const st=document.getElementById('status');st.className='status'+(['menu','custom','my'].includes(c)?' green':'');
   const app=document.getElementById('app');
   const prevBody=app.querySelector('.body');const keepScroll=prevBody&&lastScreen===c+':'+(c==='custom'?S.step:'')?prevBody.scrollTop:0;
-  app.innerHTML=V[c]()+renderSheet();
+  if(S.quick&&!['home','my','gift','store','storeSearch'].includes(c))S.quick=false;
+  app.innerHTML=V[c]()+renderSheet()+(S.quick?quickMenu():'');
   const nb=app.querySelector('.body');if(nb)nb.scrollTop=keepScroll;
   lastScreen=c+':'+(c==='custom'?S.step:'');
   const key=screenLabel();
